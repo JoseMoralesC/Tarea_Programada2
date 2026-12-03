@@ -1,73 +1,67 @@
-# Tarea Programada 2 — Bases de datos avanzadas
+# Proyecto 2 — Repuestos automotrices
 
-Proyecto universitario del curso **TI-156 Bases de datos avanzadas, III Cuatrimestre de 2026**, desarrollado por dos compañeros identificados como **persona 1** y **persona 2**. Continúa el proyecto 1 y prepara el backend para una futura aplicación web.
+Continuamos el proyecto del curso TI-156 Bases de datos avanzadas con una API GraphQL para nuestra base `RepuestosAutomotrices`. Nos repartimos el trabajo en dos lotes y mantuvimos un módulo por tabla para poder revisar juntos el funcionamiento.
 
-El proyecto comprende la carga masiva de todas las tablas con **SSMS y bcp**, y servicios **GraphQL en Node.js** que ejecutan procedimientos almacenados en **SQL Server**. Desde el **22 de octubre de 2026**, la base oficial es **`RepuestosAutomotrices`**, accesible mediante Tailscale. El nombre de la carpeta y del proyecto académico sigue siendo Tarea Programada 2.
+El proyecto incluye las cuatro operaciones de las 23 tablas: agregar, consultar, modificar y borrar. Usamos Node.js, Apollo Server y SQL Server. Las operaciones se resuelven con procedimientos almacenados y cada tipo de usuario utiliza la conexión SQL que le corresponde.
 
-## Estado actual — 22/10/2026
+## Para ejecutar el proyecto
 
-Se analizó el enunciado y se adoptó la base existente de repuestos automotrices: **23 tablas, 34 procedimientos almacenados y 13 triggers**, con 105 filas preexistentes según el diagnóstico del 22/10/2026. El dominio comprende catálogo, compras, inventario por bodega, aseguradoras, casos, cotizaciones, ventas y envíos.
-
-La conexión de mantenimiento quedó validada, al igual que la secuencia de códigos y el ensamblado/función CLR de autenticación. La secuencia ya existía en el servidor; el script idempotente la conservó y no fue necesario crear objetos. **No se realizaron cargas ni cambios en registros.** Los datos existentes no acreditan todavía la carga académica con SSMS y bcp; esa ejecución queda a cargo del usuario/equipo.
-
-**El backend GraphQL aún no está implementado.** La referencia inicial es de al menos 92 operaciones CRUD para las 23 tablas, más autenticación y consultas adicionales. Siguen pendientes la separación de cuentas/permisos por rol, los ajustes funcionales de procedimientos y las evidencias de carga. La decisión y el estado técnico están registrados en [Base de datos oficial](docs/info_bd/BASE_DATOS.md).
-
-## Documentación
-
-| Archivo | Contenido |
-| --- | --- |
-| [Enunciado original](docs/requeriemientos/Tarea%20programada%202.pdf) | Fuente oficial de requisitos; se conserva la ruta original. |
-| [Análisis](docs/analisis/ANALISIS_REQUERIMIENTOS.md) | Requisitos por página, alcance, arquitectura propuesta, riesgos y aceptación. |
-| [Roadmap](docs/roadmap/ROADMAP.md) | Fases, dependencias y reparto de 48 puntos por persona. |
-| [Progreso](docs/markdowns/PROGRESO.md) | Actividades, responsables, métricas y checklist final. |
-| [Inventario](docs/info_bd/INVENTARIO.md) | Matrices por tabla, procedimiento, operación, permiso y evidencia. |
-| [Plantilla de evidencias](docs/PLANTILLA_EVIDENCIAS.md) | Base para redactar el Word o PDF obligatorio. |
-| [Base de datos oficial](docs/info_bd/BASE_DATOS.md) | Decisión de adoptar RepuestosAutomotrices, verificación y ajustes pendientes. |
-
-## Conexión y configuración
-
-El archivo `.env` local ya está creado con los datos conocidos:
-
-| Parámetro | Valor |
-| --- | --- |
-| Servidor | `100.124.109.126` |
-| Puerto TCP | `15002` |
-| Base de datos | `RepuestosAutomotrices` |
-| Destino en SSMS/bcp | `100.124.109.126,15002` |
-
-Cada compañero debe mantener su propio `.env`. `DB_CLIENT_*` y `DB_EMPLOYEE_*` corresponden a las identidades SQL de cliente y empleado de la aplicación, independientemente de quién desarrolla el código. `DB_SETUP_*` es una cuenta separada de mantenimiento; no debe utilizarse como conexión habitual de la API. La conexión de mantenimiento ya fue comprobada desde este equipo. Las credenciales de empleado y la matriz de permisos siguen pendientes; no se ha validado el funcionamiento por ambos roles ni desde ambos equipos.
-
-Si una contraseña contiene `#`, debe ir entre comillas para evitar que Node.js la interprete parcialmente como comentario. `.env.example` contiene únicamente campos vacíos para las credenciales.
-
-Si un compañero no tiene `.env`, puede crear uno desde PowerShell sin sobrescribir uno existente:
+Necesitamos Node.js 22 o posterior y acceso al servidor SQL que usamos como equipo.
 
 ```powershell
-Copy-Item -LiteralPath .env.example -Destination .env -ErrorAction Stop -NoClobber
+npm ci
+# Si todavía no tenemos el archivo de configuración:
+Copy-Item -LiteralPath .env.example -Destination .env -NoClobber
 ```
 
-No guardar contraseñas en documentación ni capturas. `.gitignore` excluye `.env`; `.env.example` sí se comparte. `.ignore` excluye archivos locales de búsquedas compatibles y no sustituye a `.gitignore`. Esta carpeta todavía no tiene un repositorio Git inicializado.
-
-El backend deberá convertir `DB_PORT` a número y las opciones booleanas comparando con la cadena `"true"`. No usar `Boolean("false")`. Deberá construir un pool independiente por rol usando el servidor y la base comunes. `DB_GENERIC_ENABLED=false` mantiene desactivado el acceso genérico hasta justificarlo por el dominio. Para este servidor se acordó `DB_ENCRYPT=true` y `DB_TRUST_SERVER_CERTIFICATE=true`: la conexión va cifrada y confía en el certificado presentado, sin validar su cadena. Tailscale no determina por sí mismo las opciones TLS de SQL Server.
-
-Los scripts de mantenimiento utilizan Node.js y el `sqlcmd` instalado. El diagnóstico lee metadatos y conteos; la validación ejecuta además el verificador CLR sin devolver hashes ni autenticar una cuenta:
+Completamos `.env` con el servidor, la base y las cuentas de cliente, empleado y, si lo habilitamos, genérico. Las cuentas SQL son distintas de los usuarios que inician sesión en la aplicación. Dejamos las contraseñas entre comillas cuando contienen `#` y conservamos este archivo solo en cada equipo.
 
 ```powershell
-node --env-file=.env scripts/dependencias-db.mjs diagnostico
+npm start
+```
+
+La dirección predeterminada es http://localhost:4000/. Con `npm run dev` podemos trabajar con recarga automática.
+
+## Decisiones que tomamos
+
+- Administrador y empleado comparten la conexión de personal, pero la API limita las operaciones de cada uno.
+- El cliente consulta sus propios datos. No puede cambiar su rol enviándolo en una solicitud.
+- Si habilitamos el acceso genérico, permitimos consultar categorías, marcas, modelos y compatibilidades.
+- Validamos fechas, textos, cantidades e importes antes de enviarlos a SQL. Omitir un campo conserva su valor; enviar `null` limpia los campos que permiten quedar vacíos.
+- Las ventas, compras y movimientos actualizan existencias y totales con las reglas de la base. Un empleado no puede registrar un movimiento a nombre de otro.
+- Conservamos las evidencias que ya tenemos y las damos por suficientes para el cierre.
+
+## Comprobaciones
+
+```powershell
+npm test
+npm run demo:check
+npm run verify:hash
 node --env-file=.env scripts/dependencias-db.mjs validar
+npm audit --omit=dev
 ```
 
-El modo `aplicar` se reserva para completar la secuencia si falta en una instalación del mismo modelo. En el servidor actual no hizo cambios porque la secuencia ya estaba presente. No hay scripts de carga automática en estas herramientas.
+Para probar el CRUD con SQL real usamos `npm run test:integration`. Este comando necesita la cuenta de mantenimiento con permiso para crear bases. Restaura la exportación en una base temporal, prepara otra para las pruebas y elimina únicamente las copias que creó. Comprueba los cambios y borrados, las restricciones por usuario, las existencias y los totales sin escribir registros de negocio en nuestra base compartida.
 
-## Desarrollo previsto
+Los resultados y el alcance de cada revisión están en [Estado del proyecto](docs/ESTADO_PROYECTO.md).
 
-Se utilizará Node.js con GraphQL y un cliente SQL Server capaz de ejecutar procedimientos almacenados; se propone `mssql`. La versión de Node.js y las dependencias se fijarán al iniciar la implementación. No existen todavía `package.json`, scripts de npm ni un servidor que se pueda arrancar.
+## Archivos que usamos
 
-El flujo previsto es: solicitud GraphQL → identidad y rol verificados → operación autorizada → pool del rol → procedimiento almacenado → respuesta. Cada tabla deberá tener operaciones de agregar, modificar, borrar y consultar. No basta con una API de ejemplo.
+| Archivo o carpeta | Para qué lo conservamos |
+| --- | --- |
+| [Guía de la API](docs/API.md) | Login, permisos, consultas y ejemplos |
+| [Preparación de SQL Server](docs/INSTALACION_SQL.md) | Pasos para instalar la base en otro entorno |
+| [Inventario](docs/info_bd/INVENTARIO.md) | Tablas, relaciones y reparto del trabajo |
+| [Plan de cierre](docs/roadmap/ROADMAP.md) | Orden que seguimos para revisar y entregar |
+| [Revisión general](docs/AUDITORIA_GENERAL_2026-11-03.md) | Problemas encontrados y cómo los atendimos |
+| [Guía de Postman](docs/pruebas/DEMO_CRUD.md) | Recorrido de demostración del lote B |
+| [Exportación SQL](db/RepuestosAutomotrices.sql) | Estructura, datos, procedimientos, triggers, secuencia y permisos |
+| [Enunciado](docs/requeriemientos/Tarea%20programada%202.pdf) | Requisitos del curso |
 
-La carga masiva debe realizarse con las herramientas exigidas en el curso, aunque Node.js ayude a preparar o validar archivos. No se incluye frontend en este avance.
+En `db/sql` conservamos los permisos, los cambios de campos opcionales y las herramientas de revisión. `DB_SETUP` se usa para mantenimiento y pruebas; la API no la utiliza para atender solicitudes.
 
-## Entrega académica
+## Entrega
 
-El PDF indica **miércoles 4 de noviembre de 2026, a más tardar las 9:00 a. m.**, en el directorio **“entregable Proyecto 2”** del canal del grupo en Teams. La funcionalidad se prueba en clase y el código se revisa después. El enunciado no especifica zona horaria: confirmar la del curso; el calendario del roadmap usa provisionalmente `America/Mexico_City`.
+El enunciado fija la entrega para el miércoles 4 de noviembre de 2026, a más tardar a las 9:00 a. m., en “entregable Proyecto 2” de Teams. No indica zona horaria.
 
-Deben entregarse el script generado desde SSMS con **estructura y datos**, el documento Word o PDF de evidencias por tabla, los archivos originales de carga y el código de todas las APIs. El objetivo interno es dejar el paquete revisado el **3 de noviembre**.
+Reunimos la exportación con estructura y datos, los documentos de evidencias, los archivos originales de carga y el código de las APIs. La demostración se realiza con GraphQL durante la clase. El frontend queda para la siguiente etapa del curso.

@@ -1,0 +1,494 @@
+{
+  "info": {
+    "_postman_id": "859192df-5f56-4837-a3b8-c6feebc1e7b1",
+    "name": "CRUD de categorias",
+    "description": "Configure baseUrl, correoLogin, claveLogin, idCategoriaDemo, nombreCategoriaDemo y nuevoNombreCategoria en Variables. Ejecute solo las solicitudes que necesite.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/"
+    },
+    {
+      "key": "correoLogin",
+      "value": ""
+    },
+    {
+      "key": "claveLogin",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "secret"
+    },
+    {
+      "key": "idCategoriaDemo",
+      "value": "100"
+    },
+    {
+      "key": "nombreCategoriaDemo",
+      "value": "Categoria de ejemplo"
+    },
+    {
+      "key": "nuevoNombreCategoria",
+      "value": "Categoria modificada"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Iniciar sesi?n",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('correoLogin') || !pm.variables.get('claveLogin')) { pm.execution.setNextRequest(null); throw new Error('Configure correoLogin y claveLogin'); }",
+              "const body = JSON.parse(pm.request.body.raw);",
+              "body.variables = {correo: pm.variables.get('correoLogin'), clave: pm.variables.get('claveLogin')};",
+              "pm.request.body.update(JSON.stringify(body));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " pm.expect(r.data.login.usuario.rol).to.eql('ADMINISTRADOR'); pm.expect(r.data.login.token).to.be.a('string').and.not.empty; pm.collectionVariables.set('token', r.data.login.token);",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"mutation($correo: String!, $clave: String!) { login(correo: $correo, clave: $clave) { token usuario { rol } } }\",\n  \"variables\": {\n    \"correo\": \"\",\n    \"clave\": \"\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Crear categor?a",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = Number(pm.collectionVariables.get('idCategoriaDemo'));",
+              "const nombre = pm.collectionVariables.get('nombreCategoriaDemo');",
+              "if (!Number.isInteger(id) || id < 1 || id > 2147483647 || !nombre || !nombre.trim() || nombre.length > 60) { throw new Error('Indique un ID positivo y un nombre de hasta 60 caracteres en Variables de la colecci?n.'); }",
+              "const body = JSON.parse(pm.request.body.raw); body.variables = {id, nombre}; pm.request.body.update(JSON.stringify(body));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " pm.expect(r.data.agregarCategoria).to.eql(Number(pm.collectionVariables.get('idCategoriaDemo')));",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"mutation($id: Int!, $nombre: String!) { agregarCategoria(idCategoria: $id, nombre: $nombre) }\",\n  \"variables\": {\n    \"id\": 100,\n    \"nombre\": \"Categoria de ejemplo\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - Consultar categor?a creada",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[1-9][0-9]*$/.test(String(pm.collectionVariables.get('idCategoriaDemo') || ''))) { pm.execution.setNextRequest(null); throw new Error('Falta el ID de la categor?a creada en esta colecci?n.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " const row = r.data.categorias.find(x => x.IdCategoria === Number(pm.collectionVariables.get('idCategoriaDemo'))); pm.expect(row.Nombre).to.eql(pm.collectionVariables.get('nombreCategoriaDemo'));",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query { categorias { IdCategoria Nombre } }\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Modificar categor?a",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[1-9][0-9]*$/.test(String(pm.collectionVariables.get('idCategoriaDemo') || ''))) { pm.execution.setNextRequest(null); throw new Error('Falta el ID de la categor?a creada en esta colecci?n.'); }",
+              "const nombre = pm.collectionVariables.get('nuevoNombreCategoria');",
+              "if (!nombre || !nombre.trim() || nombre.length > 60) { throw new Error('Indique nuevoNombreCategoria en Variables de la colecci?n.'); }",
+              "const body = JSON.parse(pm.request.body.raw); body.variables = {id: Number(pm.collectionVariables.get('idCategoriaDemo')), nombre}; pm.request.body.update(JSON.stringify(body));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " pm.expect(r.data.modificarCategoria).to.eql(true);",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"mutation($id: Int!, $nombre: String!) { modificarCategoria(idCategoria: $id, nombre: $nombre) }\",\n  \"variables\": {\n    \"id\": 100,\n    \"nombre\": \"Categoria modificada\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Consultar modificaci?n",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[1-9][0-9]*$/.test(String(pm.collectionVariables.get('idCategoriaDemo') || ''))) { pm.execution.setNextRequest(null); throw new Error('Falta el ID de la categor?a creada en esta colecci?n.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " const row = r.data.categorias.find(x => x.IdCategoria === Number(pm.collectionVariables.get('idCategoriaDemo'))); pm.expect(row.Nombre).to.eql(pm.collectionVariables.get('nuevoNombreCategoria'));",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query { categorias { IdCategoria Nombre } }\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Borrar categor?a",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[1-9][0-9]*$/.test(String(pm.collectionVariables.get('idCategoriaDemo') || ''))) { pm.execution.setNextRequest(null); throw new Error('Falta el ID de la categor?a creada en esta colecci?n.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " pm.expect(r.data.borrarCategoria).to.eql(true);",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"mutation { borrarCategoria(idCategoria: {{idCategoriaDemo}}) }\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Comprobar que fue borrada",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[1-9][0-9]*$/.test(String(pm.collectionVariables.get('idCategoriaDemo') || ''))) { pm.execution.setNextRequest(null); throw new Error('Falta el ID de la categor?a creada en esta colecci?n.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " pm.expect(r.data.categorias.some(x => x.IdCategoria === Number(pm.collectionVariables.get('idCategoriaDemo')))).to.eql(false);",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"query { categorias { IdCategoria Nombre } }\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Cerrar sesi?n",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "try {",
+              " pm.expect(pm.response.code).to.eql(200);",
+              " pm.expect(r.errors).to.be.undefined;",
+              " pm.expect(r.data.cerrarSesion).to.eql(true); pm.collectionVariables.unset('token');",
+              "} catch (e) { pm.execution.setNextRequest(null); throw e; }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}",
+          "host": [
+            "{{baseUrl}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"mutation { cerrarSesion }\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}
