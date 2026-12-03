@@ -61,7 +61,7 @@ function tipoSQL(regla) {
 
 // Conservamos los argumentos de cada API y compartimos sus comprobaciones.
 export function crearCrudCatalogo({nombre, consulta, campos, filtros = [], requeridos = [],
-    ids = [`Id${nombre}`], publico = false, aliasId = false, autoria = false}) {
+    ids = [`Id${nombre}`], publico = false, aliasId = false, autoria = false, idManual = false}) {
     const escritura = ['ADMINISTRADOR', 'EMPLEADO'];
     const lectura = publico ? [...escritura, 'CLIENTE'] : escritura;
     const mantenimiento = `Mantenimiento${nombre}`;
@@ -93,7 +93,7 @@ export function crearCrudCatalogo({nombre, consulta, campos, filtros = [], reque
         autorizar(contexto, escritura);
         const valores = selector === 3 ? {} : prepararDatos(args, selector, contexto);
         const claves = {};
-        if (selector !== 1 || ids.length > 1) for (const id of ids) {
+        if (selector !== 1 || ids.length > 1 || (idManual && args[argumento(ids[0])] != null)) for (const id of ids) {
             claves[id] = validarId(args[argumento(id)], argumento(id));
         }
         const pool = await contexto.obtenerPool();

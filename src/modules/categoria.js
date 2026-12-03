@@ -10,7 +10,7 @@ export const typeDefs = `#graphql
     }
 
     extend type Mutation {
-    agregarCategoria(nombre: String!): Int!
+    agregarCategoria(nombre: String!, idCategoria: Int): Int!
     modificarCategoria(idCategoria: Int!, nombre: String): Boolean!
     borrarCategoria(idCategoria: Int!): Boolean!
     }
@@ -30,5 +30,6 @@ export const resolvers = crearCrudCatalogo({
         "Nombre"
     ],
     "publico": true,
+    "idManual": true,
     "aliasId": true
 });
