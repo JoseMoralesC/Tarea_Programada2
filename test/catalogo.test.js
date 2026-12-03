@@ -12,6 +12,7 @@ function entorno(t, rol = 'EMPLEADO') {
             async execute(sp) {
                 llamadas.push({sp, parametros});
                 if (sp.startsWith('Consultar')) return {recordset: []};
+                if (sp === 'MantenimientoCategoria') return {recordset: [{IdCategoria: parametros.IdCategoria ?? 7}]};
                 return {recordset: [Object.fromEntries(['Modelo', 'Repuesto', 'Bodega', 'Proveedor',
                     'Inventario', 'Compra', 'Incidencia', 'Movimiento', 'Detalle'].map(n => [`Id${n}`, 7]))]};
             },
@@ -23,6 +24,16 @@ function entorno(t, rol = 'EMPLEADO') {
         return (await server.executeOperation({query}, {contextValue: contexto})).body.singleResult;
     }};
 }
+
+test('categoria acepta un ID elegido o deja que SQL lo genere, y rechaza IDs invalidos', async t => {
+    const {pedir, llamadas} = entorno(t);
+    assert.equal((await pedir('mutation { agregarCategoria(idCategoria:123,nombre:"Frenos") }')).data.agregarCategoria, 123);
+    assert.equal(llamadas.at(-1).parametros.IdCategoria, 123);
+    assert.equal((await pedir('mutation { agregarCategoria(nombre:"Motor") }')).data.agregarCategoria, 7);
+    assert.equal(Object.hasOwn(llamadas.at(-1).parametros, 'IdCategoria'), false);
+    assert.equal((await pedir('mutation { agregarCategoria(idCategoria:0,nombre:"Motor") }')).errors[0].extensions.code, 'BAD_USER_INPUT');
+    assert.equal(llamadas.length, 2);
+});
 
 const casos = [
     ['Modelo', 'modelos', 'idModelo', 'IdModelo', 'idMarca:1,nombre:"Modelo",anioInicio:2020', 'nombre:"Nuevo"', 'Nombre', 'Nuevo'],
