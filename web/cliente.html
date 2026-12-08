@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Portal de clientes</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<!-- Base del perfil cliente. Las páginas de actividades, datos propios e historial corresponden a la tarea 6 (Persona 2) -->
+<header class="barra">
+    <a class="marca" href="index.html"><span class="marca-logo">AP</span><span data-empresa="nombre"></span></a>
+    <nav>
+        <span class="usuario-barra" id="usuario"></span>
+        <button class="boton fantasma chico" id="salir" type="button">Cerrar sesión</button>
+    </nav>
+</header>
+<main class="seccion">
+    <h2>Portal de clientes</h2>
+    <p class="subtitulo">Bienvenido. Desde aquí podrá consultar sus casos, cotizaciones, compras y envíos.</p>
+    <div id="contenido-cliente" class="rejilla"></div>
+</main>
+<script type="module">
+    import {cerrarSesion, requerirSesion} from './js/api.js';
+    import {escapar, pintarEmpresa} from './js/comun.js';
+
+    pintarEmpresa();
+    const sesion = requerirSesion(['CLIENTE']);
+    if (sesion) {
+        document.getElementById('usuario').innerHTML = `<strong>${escapar(sesion.usuario.nombre)}</strong>`;
+        document.getElementById('salir').addEventListener('click', cerrarSesion);
+    }
+</script>
+</body>
+</html>
