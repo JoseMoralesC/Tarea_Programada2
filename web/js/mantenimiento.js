@@ -113,7 +113,7 @@ function leerFormulario(formulario, campos) {
         }
         switch (campo.tipo) {
             case 'entero': case 'relacion': valores[campo.col] = Number.parseInt(texto, 10); break;
-            case 'dinero': valores[campo.col] = Math.round(Number.parseFloat(texto) * 100) / 100; break;
+            case 'dinero': valores[campo.col] = campo.dineroTexto ? texto : Math.round(Number.parseFloat(texto) * 100) / 100; break;
             case 'fechaHora': valores[campo.col] = new Date(texto).toISOString(); break;
             default: valores[campo.col] = campo.tipo === 'texto' ? elemento.value.trim() : texto;
         }
@@ -129,7 +129,7 @@ function validarValores(valores, campos) {
         if (['entero', 'relacion'].includes(campo.tipo) && !Number.isInteger(valor)) return `${campo.etiqueta} debe ser un número entero.`;
         if (campo.tipo === 'entero' && campo.min != null && valor < campo.min) return `${campo.etiqueta} debe ser mayor o igual a ${campo.min}.`;
         if (campo.tipo === 'entero' && campo.max != null && valor > campo.max) return `${campo.etiqueta} debe ser menor o igual a ${campo.max}.`;
-        if (campo.tipo === 'dinero' && (!Number.isFinite(valor) || valor < 0)) return `${campo.etiqueta} debe ser un importe válido.`;
+        if (campo.tipo === 'dinero' && (campo.dineroTexto ? !/^\d{1,8}(\.\d{1,2})?$/.test(valor) : !Number.isFinite(valor) || valor < 0)) return `${campo.etiqueta} debe ser un importe válido con hasta dos decimales.`;
     }
     return null;
 }
@@ -182,6 +182,17 @@ export function prepararOperacion(tabla, accion, valores, original, editables) {
             tipos[nombre] = tipoGraphQL[campo.tipo];
         }
     }
+    if (tabla.input && accion !== 'borrar') {
+        const datos = {};
+        for (const [nombre, valor] of Object.entries(args)) {
+            if (accion === 'modificar' && ids.some(id => argumento(id) === nombre)) continue;
+            datos[nombre] = valor;
+            delete args[nombre];
+            delete tipos[nombre];
+        }
+        args.datos = datos;
+        tipos.datos = `${tabla.nombre}${accion === 'agregar' ? 'Input' : 'Cambios'}`;
+    }
     return {mutacion: `${accion}${tabla.nombre}`, args, tipos};
 }
 
@@ -195,7 +206,8 @@ export function prepararOperacion(tabla, accion, valores, original, editables) {
 export async function montarMantenimiento(contenedor, tabla, sesion, opciones = {}) {
     const rol = sesion.usuario.rol;
     const editables = camposEditables(tabla, rol);
-    const visibles = tabla.campos.filter(campo => !campo.soloRoles || campo.soloRoles.includes(rol));
+    const visibles = tabla.campos.filter(campo => !campo.soloEscritura && (!campo.soloRoles || campo.soloRoles.includes(rol)));
+    const puedeEscribir = !tabla.soloLectura && (!tabla.rolesEscritura || tabla.rolesEscritura.includes(rol));
     const filtrables = visibles.filter(campo => ['relacion', 'opcion', 'booleano'].includes(campo.tipo)).slice(0, 3);
     const campoFecha = visibles.find(campo => ['fecha', 'fechaHora'].includes(campo.tipo));
     const estado = {filas: [], relaciones: {}, texto: '', filtros: {}, desde: '', hasta: '', orden: null, pagina: 0};
@@ -203,7 +215,7 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
     contenedor.innerHTML = `
         <div class="encabezado">
             <div><h2>${escapar(tabla.titulo)}</h2><p>${escapar(tabla.descripcion)}</p></div>
-            <button class="boton acento" type="button" data-accion="nuevo">+ Agregar ${escapar(tabla.singular)}</button>
+            ${puedeEscribir ? `<button class="boton acento" type="button" data-accion="nuevo">+ Agregar ${escapar(tabla.singular)}</button>` : ''}
         </div>
         <div data-rol="mensaje"></div>
         <div class="filtros">
@@ -290,8 +302,8 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
                 return `<td class="${numerico ? 'num' : ''}">${escapar(textoColumna(columna, fila))}</td>`;
             }).join('')}<td class="acciones">
                 ${tabla.detalle && opciones.abrirDetalle ? `<button class="boton secundario chico" data-detalle="${indice}">Detalle</button>` : ''}
-                <button class="boton secundario chico" data-editar="${indice}">Editar</button>
-                <button class="boton peligro chico" data-borrar="${indice}">Borrar</button>
+                ${puedeEscribir ? `<button class="boton secundario chico" data-editar="${indice}">Editar</button>
+                <button class="boton peligro chico" data-borrar="${indice}">Borrar</button>` : ''}
             </td></tr>`;
         }).join('') : `<tr><td class="vacio" colspan="${columnas.length + 1}">${
             estado.filas.length ? 'Ningún registro coincide con los filtros.' : 'No hay registros todavía.'}</td></tr>`;
@@ -323,7 +335,7 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
     }
 
     async function recargar() {
-        const columnasConsulta = [...new Set([...tabla.ids, ...tabla.campos.map(campo => campo.col)])];
+        const columnasConsulta = [...new Set([...tabla.ids, ...tabla.campos.filter(campo => !campo.soloEscritura).map(campo => campo.col)])];
         try {
             const [datos, relaciones] = await Promise.all([
                 gql(`query { ${tabla.consulta} { ${columnasConsulta.join(' ')} } }`),
@@ -367,10 +379,11 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
             evento.preventDefault();
             const errorFormulario = formulario.querySelector('[data-rol="error-formulario"]');
             const valores = leerFormulario(formulario, editables);
-            const problema = validarValores(valores, editables) ?? tabla.validar?.(valores);
+            const problema = validarValores(valores, editables.map(campo => editar && campo.requeridoSoloAlta
+                ? {...campo, requerido: false} : campo)) ?? tabla.validar?.(valores);
             if (problema) return avisar(errorFormulario, problema);
             const {mutacion, args, tipos} = prepararOperacion(tabla, editar ? 'modificar' : 'agregar', valores, original, editables);
-            if (editar && Object.keys(args).length === tabla.ids.length) return avisar(errorFormulario, 'No hay cambios para guardar.', 'info');
+            if (editar && (tabla.input ? Object.keys(args.datos).length === 0 : Object.keys(args).length === tabla.ids.length)) return avisar(errorFormulario, 'No hay cambios para guardar.', 'info');
             const boton = formulario.querySelector('[type="submit"]');
             boton.disabled = true;
             try {

@@ -27,7 +27,8 @@ La dirección de la API y los datos de la empresa se cambian en `web/js/config.j
 
 ## Reportes
 
-Primero se ejecuta `db/sql/08_reportes_1_2.sql` en SSMS.
+El archivo `db/sql/08_reportes_1_2.sql` no aparece en la integración actual;
+hay que recuperarlo antes de poder ejecutarlo en SSMS y comprobar los reportes.
 
 - Reporte 1, ventas por período: `vw_Reporte1_VentasPeriodo` y `ReporteVentasPorPeriodo`.
 - Reporte 2, repuestos vendidos: `vw_Reporte2_RepuestosVendidos` y `ReporteRepuestosVendidos`.
@@ -36,4 +37,5 @@ En Power BI se conectan las dos vistas y se arman los gráficos con segmentacion
 
 ## Pendiente
 
-- Tarea 5: registro, activación y cambio de clave. Depende de los servicios de la tarea 4.
+- Tarea 5: registro y activación dependen de los servicios de la tarea 4. El
+  cambio de clave ya cuenta con página y servicio, pendientes de instalar y probar.

@@ -1,11 +1,13 @@
 // Página principal del personal (Administrador y Empleado) y navegación entre mantenimientos
 import {cerrarSesion, gql, requerirSesion} from './api.js';
 import {avisar, escapar, formatoFecha, formatoMoneda, pintarEmpresa} from './comun.js';
-import {TABLAS} from './tablas.js';
+import {TABLAS as TABLAS_PERSONA1} from './tablas.js';
+import {TABLAS_PERSONA2} from './tablas-persona2.js';
 import {cargarRelaciones, montarMantenimiento} from './mantenimiento.js';
 
 pintarEmpresa();
 const sesion = requerirSesion(['ADMINISTRADOR', 'EMPLEADO']);
+const TABLAS = [...TABLAS_PERSONA1, ...TABLAS_PERSONA2].filter(tabla => !tabla.roles || tabla.roles.includes(sesion?.usuario.rol));
 const menu = document.getElementById('menu');
 const vista = document.getElementById('vista');
 const rolTexto = {ADMINISTRADOR: 'Administrador', EMPLEADO: 'Empleado'};

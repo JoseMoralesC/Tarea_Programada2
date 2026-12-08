@@ -10,11 +10,13 @@ export const typeDefs = `#graphql
         idUsuario: Int!, cedulaJuridica: String!, nombre: String!, telefono: String, correo: String
     }
     input AseguradoraCambios { idUsuario: Int, cedulaJuridica: String, nombre: String, telefono: String, correo: String }
+    input MiContactoCambios { telefono: String, correo: String }
     extend type Query { aseguradoras(idAseguradora: Int): [Aseguradora!]! }
     extend type Mutation {
         agregarAseguradora(datos: AseguradoraInput!): Int!
         modificarAseguradora(idAseguradora: Int!, datos: AseguradoraCambios!): Boolean!
         borrarAseguradora(idAseguradora: Int!): Boolean!
+        modificarMiContacto(datos: MiContactoCambios!): Boolean!
     }
 `;
 
@@ -47,6 +49,17 @@ export const resolvers = {
         },
     },
     Mutation: {
+        modificarMiContacto: async (_, {datos}, contexto) => {
+            const pool = await poolAutorizado(contexto, ['CLIENTE']);
+            validarCambios(datos, ['telefono', 'correo']);
+            const request = pool.request().input('IdUsuario', sql.Int, contexto.identidad.idUsuario)
+                .input('CambiarTelefono', sql.Bit, datos.telefono !== undefined)
+                .input('CambiarCorreo', sql.Bit, datos.correo !== undefined);
+            if (datos.telefono !== undefined) request.input('Telefono', sql.VarChar(15), validarTexto(datos.telefono, 'telefono', 15, true));
+            if (datos.correo !== undefined) request.input('Correo', sql.VarChar(100), validarTexto(datos.correo, 'correo', 100, true));
+            await ejecutarSP(request, 'dbo.ModificarContactoPropio');
+            return true;
+        },
         agregarAseguradora: async (_, {datos}, contexto) => {
             const pool = await poolAutorizado(contexto, ['ADMINISTRADOR']);
             const resultado = await ejecutarSP(parametros(pool.request().input('function', sql.Int, 1), datos), 'dbo.MantenimientoAseguradora');
