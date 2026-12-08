@@ -1,5 +1,7 @@
 import {GraphQLError} from 'graphql';
 import {sql} from '../db.js';
+import {poolAutorizado} from '../auth/contexto.js';
+import {generarHashClave, validarClave} from '../auth/claves.js';
 
 export const typeDefs = `#graphql
     enum RolAplicacion { ADMINISTRADOR EMPLEADO CLIENTE }
@@ -20,6 +22,7 @@ export const typeDefs = `#graphql
     type Mutation {
         login(correo: String!, clave: String!): ResultadoLogin!
         cerrarSesion: Boolean!
+        cambiarMiClave(claveActual: String!, claveNueva: String!): Boolean!
     }
 `;
 
@@ -62,6 +65,20 @@ export function crearResolversAutenticacion({obtenerPool, rolLogin, sesiones}) {
             cerrarSesion: (_, __, contexto) => {
                 if (!contexto.identidad) throw credencialesInvalidas();
                 return sesiones.revocar(contexto.token);
+            },
+            cambiarMiClave: async (_, {claveActual, claveNueva}, contexto) => {
+                const pool = await poolAutorizado(contexto, ['ADMINISTRADOR', 'EMPLEADO', 'CLIENTE']);
+                validarClave(claveActual);
+                const hash = await generarHashClave(claveNueva);
+                const resultado = await pool.request()
+                    .input('IdUsuario', sql.Int, contexto.identidad.idUsuario)
+                    .input('ClaveActual', sql.NVarChar(256), claveActual)
+                    .input('NuevoHash', sql.VarChar(255), hash)
+                    .output('Cambiada', sql.Bit)
+                    .execute('dbo.CambiarClavePropia');
+                if (![true, 1].includes(resultado.output?.Cambiada)) throw credencialesInvalidas();
+                contexto.revocarSesionesUsuario(contexto.identidad.idUsuario);
+                return true;
             },
         },
     };
