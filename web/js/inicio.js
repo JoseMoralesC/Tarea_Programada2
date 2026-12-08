@@ -9,6 +9,7 @@ document.getElementById('enlace-registro').classList.toggle('oculto', !CONFIG.RE
 
 const sesion = obtenerSesion();
 if (sesion) {
+    document.getElementById('enlace-clave').classList.remove('oculto');
     const enlace = document.getElementById('enlace-sesion');
     enlace.textContent = 'Ir a mi portal';
     enlace.href = paginaSegunRol(sesion.usuario.rol);

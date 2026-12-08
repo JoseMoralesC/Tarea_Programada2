@@ -2,6 +2,7 @@ import {GraphQLError} from 'graphql';
 import {sql} from '../db.js';
 import {poolAutorizado} from '../auth/contexto.js';
 import {generarHashClave, validarClave} from '../auth/claves.js';
+import {validarTexto, ejecutarSP} from './validacion.js';
 
 export const typeDefs = `#graphql
     enum RolAplicacion { ADMINISTRADOR EMPLEADO CLIENTE }
@@ -23,6 +24,10 @@ export const typeDefs = `#graphql
         login(correo: String!, clave: String!): ResultadoLogin!
         cerrarSesion: Boolean!
         cambiarMiClave(claveActual: String!, claveNueva: String!): Boolean!
+        registrarCliente(datos: RegistroClienteInput!): Boolean!
+    }
+    input RegistroClienteInput {
+        correo: String!, clave: String!, nombre: String!, cedulaJuridica: String!, telefono: String, correoContacto: String
     }
 `;
 
@@ -35,6 +40,23 @@ export function crearResolversAutenticacion({obtenerPool, rolLogin, sesiones}) {
     return {
         Query: {sesion: (_, __, contexto) => contexto.identidad},
         Mutation: {
+            registrarCliente: async (_, {datos}) => {
+                const correo = validarTexto(datos.correo, 'correo', 100).trim();
+                const nombre = validarTexto(datos.nombre, 'nombre', 100).trim();
+                const cedula = validarTexto(datos.cedulaJuridica, 'cedulaJuridica', 20).trim();
+                const telefono = datos.telefono == null ? null : validarTexto(datos.telefono, 'telefono', 15).trim();
+                const correoContacto = datos.correoContacto == null ? null : validarTexto(datos.correoContacto, 'correoContacto', 100).trim();
+                const hash = await generarHashClave(datos.clave);
+                const pool = await obtenerPool('cliente');
+                await ejecutarSP(pool.request()
+                    .input('Correo', sql.VarChar(100), correo)
+                    .input('Hash', sql.VarChar(255), hash)
+                    .input('Nombre', sql.NVarChar(100), nombre)
+                    .input('CedulaJuridica', sql.VarChar(20), cedula)
+                    .input('Telefono', sql.VarChar(15), telefono)
+                    .input('CorreoContacto', sql.VarChar(100), correoContacto), 'dbo.RegistrarCliente');
+                return true;
+            },
             login: async (_, {correo, clave}) => {
                 if (!correo.trim() || correo.length > 100 || !clave || clave.length > 256) {
                     throw new GraphQLError('Correo o clave fuera de los límites permitidos', {
@@ -76,7 +98,11 @@ export function crearResolversAutenticacion({obtenerPool, rolLogin, sesiones}) {
                     .input('NuevoHash', sql.VarChar(255), hash)
                     .output('Cambiada', sql.Bit)
                     .execute('dbo.CambiarClavePropia');
-                if (![true, 1].includes(resultado.output?.Cambiada)) throw credencialesInvalidas();
+                if (![true, 1].includes(resultado.output?.Cambiada)) {
+                    throw new GraphQLError('No se pudo cambiar la clave. Verifica tu clave actual.', {
+                        extensions: {code: 'BAD_USER_INPUT'},
+                    });
+                }
                 contexto.revocarSesionesUsuario(contexto.identidad.idUsuario);
                 return true;
             },

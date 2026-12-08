@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Registro de aseguradora</title><link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra"><a class="marca" href="index.html"><span class="marca-logo">AP</span><span data-empresa="nombre"></span></a><nav><a href="index.html">Volver al inicio</a></nav></header>
+<main class="centro"><div class="caja-login"><div class="tarjeta">
+    <h2>Registro de aseguradora</h2>
+    <p>La cuenta quedará pendiente de activación por un administrador.</p>
+    <div id="mensaje" aria-live="polite"></div>
+    <form id="registro">
+        <div class="campo"><label for="nombre">Nombre de la aseguradora</label><input id="nombre" maxlength="100" required></div>
+        <div class="campo"><label for="cedula">Cédula jurídica</label><input id="cedula" maxlength="20" required></div>
+        <div class="campo"><label for="correo">Correo de acceso</label><input id="correo" type="email" maxlength="100" autocomplete="username" required></div>
+        <div class="campo"><label for="telefono">Teléfono de contacto</label><input id="telefono" maxlength="15" type="tel"></div>
+        <div class="campo"><label for="contacto">Correo de contacto</label><input id="contacto" maxlength="100" type="email"></div>
+        <div class="campo"><label for="clave">Contraseña</label><input id="clave" type="password" maxlength="256" autocomplete="new-password" required></div>
+        <div class="campo"><label for="confirmar">Confirmar contraseña</label><input id="confirmar" type="password" maxlength="256" autocomplete="new-password" required></div>
+        <button class="boton acento" type="submit">Solicitar registro</button>
+    </form>
+</div></div></main>
+<script type="module" src="js/registro.js"></script>
+</body></html>
