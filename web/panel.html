@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panel del personal</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra">
+    <a class="marca" href="index.html"><span class="marca-logo">AP</span><span data-empresa="nombre"></span></a>
+    <nav>
+        <span class="usuario-barra" id="usuario"></span>
+        <button class="boton fantasma chico" id="salir" type="button">Cerrar sesión</button>
+    </nav>
+</header>
+<div class="panel">
+    <aside class="lateral" id="menu"></aside>
+    <main class="principal" id="vista"></main>
+</div>
+<dialog id="dialogo-detalle" class="ancho"></dialog>
+<script type="module" src="js/panel.js"></script>
+</body>
+</html>

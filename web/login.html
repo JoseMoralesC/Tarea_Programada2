@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Iniciar sesión</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra">
+    <a class="marca" href="index.html"><span class="marca-logo">AP</span><span data-empresa="nombre"></span></a>
+    <nav><a href="index.html">Volver al inicio</a></nav>
+</header>
+<main class="centro">
+    <div class="caja-login">
+        <div class="tarjeta">
+            <h2>Iniciar sesión</h2>
+            <p style="color:var(--texto-suave);margin-top:0">Ingrese con el correo registrado de su usuario.</p>
+            <div id="mensaje"></div>
+            <form id="formulario" novalidate>
+                <div class="campo">
+                    <label for="correo">Correo</label>
+                    <input id="correo" name="correo" type="email" autocomplete="username" required maxlength="100">
+                </div>
+                <div class="campo">
+                    <label for="clave">Contraseña</label>
+                    <input id="clave" name="clave" type="password" autocomplete="current-password" required maxlength="256">
+                </div>
+                <button class="boton acento" type="submit" id="ingresar">Ingresar</button>
+            </form>
+            <p id="pie-registro" class="oculto" style="margin-bottom:0;font-size:.9rem">
+                ¿Su aseguradora aún no tiene cuenta? <a href="registro.html">Crear cuenta</a>
+            </p>
+        </div>
+    </div>
+</main>
+<script type="module" src="js/login.js"></script>
+</body>
+</html>
