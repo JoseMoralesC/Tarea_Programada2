@@ -27,9 +27,9 @@ export const RELACIONES = {
     empleados: {consulta: 'empleados { IdEmpleado Nombre }', id: 'IdEmpleado', texto: fila => fila.Nombre},
     roles: {consulta: 'roles { IdRol Nombre }', id: 'IdRol', texto: fila => fila.Nombre},
     usuarios: {consulta: 'usuarios { IdUsuario Correo }', id: 'IdUsuario', texto: fila => fila.Correo},
-    aseguradoras: {consulta: 'aseguradoras { IdAseguradora Nombre }', id: 'IdAseguradora', texto: fila => fila.Nombre},
-    casos: {consulta: 'casos { IdCaso Placa }', id: 'IdCaso', texto: fila => `Caso #${fila.IdCaso} · ${fila.Placa}`},
-    cotizaciones: {consulta: 'cotizaciones { IdCotizacion IdCaso }', id: 'IdCotizacion', texto: fila => `Cotización #${fila.IdCotizacion} · caso #${fila.IdCaso}`},
+    aseguradoras: {consulta: 'aseguradoras { IdAseguradora Nombre Telefono Correo DireccionEntrega }', id: 'IdAseguradora', texto: fila => fila.Nombre},
+    casos: {consulta: 'casos { IdCaso IdAseguradora Placa }', id: 'IdCaso', texto: fila => `Caso #${fila.IdCaso} · ${fila.Placa}`},
+    cotizaciones: {consulta: 'cotizaciones { IdCotizacion IdCaso Estado }', id: 'IdCotizacion', texto: fila => `Cotización #${fila.IdCotizacion} · caso #${fila.IdCaso} · ${fila.Estado}`},
     ventas: {consulta: 'ventas { IdVenta IdCotizacion }', id: 'IdVenta', texto: fila => `Venta #${fila.IdVenta} · cotización #${fila.IdCotizacion}`},
 };
 

@@ -97,6 +97,38 @@ test('empleados y clientes no gestionan roles, usuarios ni perfiles', async t =>
     assert.equal(llamadas.length, 0);
 });
 
+test('cliente actualiza el nombre y contacto propios sin cambiar cédula ni rol', async t => {
+    const {pedir, llamadas} = entorno(t);
+    const query = 'mutation { modificarMiContacto(datos:{nombre:" Aseguradora ",telefono:"123",correo:null}) }';
+    const resultado = await pedir(query, 'CLIENTE');
+    assert.equal(resultado.errors, undefined);
+    assert.equal(resultado.data.modificarMiContacto, true);
+    assert.equal(llamadas[0].rol, 'cliente');
+    assert.equal(llamadas[0].sp, 'dbo.ModificarContactoPropio');
+    assert.deepEqual(Object.fromEntries(llamadas[0].inputs.map(({nombre, valor}) => [nombre, valor])),
+        {IdUsuario: 9, CambiarTelefono: true, CambiarCorreo: true, CambiarDireccion: false, Nombre: 'Aseguradora', Telefono: '123', Correo: null});
+    const invalido = await pedir('mutation { modificarMiContacto(datos:{nombre:"   "}) }', 'CLIENTE');
+    assert.equal(invalido.errors[0].extensions.code, 'BAD_USER_INPUT');
+    const ajeno = await pedir('mutation { modificarMiContacto(datos:{nombre:"Otra", idUsuario: 12}) }', 'CLIENTE');
+    assert.equal(ajeno.errors[0].extensions.code, 'GRAPHQL_VALIDATION_FAILED');
+    assert.equal(llamadas.length, 1);
+});
+
+test('el cliente puede guardar o quitar su dirección habitual sin cambiar identidades', async t => {
+    const {pedir, llamadas} = entorno(t);
+    assert.equal((await pedir('mutation { modificarMiContacto(datos:{direccionEntrega:" Calle 10 "}) }', 'CLIENTE')).errors, undefined);
+    let inputs = Object.fromEntries(llamadas.at(-1).inputs.map(({nombre, valor}) => [nombre, valor]));
+    assert.equal(inputs.IdUsuario, 9);
+    assert.equal(inputs.CambiarDireccion, true);
+    assert.equal(inputs.DireccionEntrega, 'Calle 10');
+    assert.equal(inputs.CambiarCorreo, false);
+    assert.equal((await pedir('mutation { modificarMiContacto(datos:{direccionEntrega:null}) }', 'CLIENTE')).errors, undefined);
+    inputs = Object.fromEntries(llamadas.at(-1).inputs.map(({nombre, valor}) => [nombre, valor]));
+    assert.equal(inputs.CambiarDireccion, true);
+    assert.equal(inputs.DireccionEntrega, null);
+    assert.equal((await pedir('mutation { modificarMiContacto(datos:{direccionEntrega:"  "}) }', 'CLIENTE')).errors[0].extensions.code, 'BAD_USER_INPUT');
+});
+
 test('sin sesión no se consultan datos personales', async t => {
     const {pedir, llamadas} = entorno(t);
     for (const query of ['roles{IdRol}', 'usuarios{IdUsuario}', 'empleados{IdEmpleado}', 'aseguradoras{IdAseguradora}']) {

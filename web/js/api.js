@@ -66,7 +66,7 @@ export async function gql(consulta, variables = {}, {conSesion = true, redirigir
             borrarSesion();
             if (redirigir) redirigirLogin();
         }
-        const mensaje = codigo === 'BAD_USER_INPUT' || codigo === 'GRAPHQL_VALIDATION_FAILED'
+        const mensaje = codigo === 'BAD_USER_INPUT' || codigo === 'GRAPHQL_VALIDATION_FAILED' || (codigo === 'CONFLICT' && error.extensions?.mensajeSeguro === true)
             ? error.message
             : mensajesPorCodigo[codigo] ?? error.message;
         throw new ErrorApi(mensaje, codigo);

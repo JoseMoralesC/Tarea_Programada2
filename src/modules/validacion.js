@@ -31,6 +31,25 @@ export async function ejecutarSP(request, procedimiento) {
     } catch (error) {
         const numeros = [error, ...(error.precedingErrors ?? [])]
             .map(detalle => detalle.number ?? detalle.originalError?.info?.number);
+        const conflictos = {
+            51210: 'La cotización solo puede ser aprobada o rechazada por el cliente.',
+            51211: 'La cotización ya fue respondida y no puede modificarse.',
+            51212: 'No se puede borrar una solicitud del cliente; conserve su historial.',
+            51213: 'El repuesto no tiene compatibilidad registrada con el modelo.',
+            51214: 'La venta requiere una cotización aprobada con detalles.',
+            51215: 'La cotización ya tiene una venta.',
+            51216: 'No se puede cambiar la cotización de una venta que tiene detalles.',
+            51217: 'El repuesto y su precio deben coincidir con la cotización aprobada.',
+            51218: 'La cantidad supera lo aprobado en la cotización.',
+            51219: 'Un envío entregado requiere una fecha igual o posterior a la venta; los demás no deben tener fecha de entrega.',
+            51220: 'La venta debe tener al menos un detalle antes de registrar un envío.',
+            51221: 'Los detalles de una venta despachada no se pueden modificar.',
+            51222: 'No se puede cambiar el caso asociado a una cotización.',
+            51223: 'El envío no está disponible para confirmar. Actualice la página y revise su estado.',
+            51224: 'La fecha de la venta es posterior a la hora actual. Solicite al personal que revise la fecha de la venta antes de confirmar la recepción.',
+        };
+        const conflicto = numeros.find(numero => conflictos[numero]);
+        if (conflicto) throw new GraphQLError(conflictos[conflicto], {extensions: {code: 'CONFLICT', mensajeSeguro: true}});
         if (numeros.some(numero => [51101, 50044].includes(numero))
             || (numeros.includes(50000) && /Mantenimiento(?:Categoria|Marca|Modelo|Repuesto|Bodega|Proveedor|Inventario|Compra|DetalleCompra|Incidencia|Movimiento)$/.test(procedimiento)
                 && /no encontro/.test(error.message))) {

@@ -49,6 +49,7 @@ function entorno(t, {errorSQL, genericoHabilitado = false} = {}) {
             async execute(sp) {
                 llamadas.push({sp, rol, inputs});
                 if (errorSQL) throw Object.assign(new Error('Detalle SQL privado'), errorSQL);
+                if (sp === 'dbo.ConsultarRepuestosParaCaso') return {recordset: [{IdRepuesto: 3, Codigo: 'FAR-1', Nombre: 'Farol'}]};
                 const plural = sp.replace('dbo.Consultar', '');
                 return {recordset: [filas[plural] ?? {IdCaso: 7, IdCotizacion: 7, IdDetalle: 7, IdVenta: 7, IdEnvio: 7, IdAuditoria: 7}]};
             },
@@ -134,6 +135,144 @@ test('los clientes no pueden escribir ni suministrar un IdUsuario para cambiar e
     const suplantada = await pedir('{casos(idUsuario:1){IdCaso}}', 'CLIENTE');
     assert.equal(suplantada.errors[0].extensions.code, 'GRAPHQL_VALIDATION_FAILED');
     assert.equal(llamadas.length, 0);
+});
+
+test('un cliente registra un caso propio sin poder elegir aseguradora ni estado', async t => {
+    const {pedir, llamadas} = entorno(t);
+    const resultado = await pedir('mutation { registrarMiCaso(idModelo: 2, placa: " ABC123 ", idRepuesto: 3, tipoAtencion: COTIZACION) }', 'CLIENTE');
+    assert.equal(resultado.errors, undefined);
+    assert.equal(resultado.data.registrarMiCaso, 7);
+    assert.equal(llamadas[0].sp, 'dbo.RegistrarMiCaso');
+    assert.equal(llamadas[0].rol, 'cliente');
+    assert.deepEqual(Object.fromEntries(llamadas[0].inputs.map(({nombre, valor}) => [nombre, valor])),
+        {IdUsuario: 91, IdModelo: 2, Placa: 'ABC123', IdRepuesto: 3, TipoAtencion: 'Cotizacion'});
+    const suplantacion = await pedir('mutation { registrarMiCaso(idModelo: 2, placa: "ABC", idRepuesto: 3, tipoAtencion: COTIZACION, idUsuario: 1) }', 'CLIENTE');
+    assert.equal(suplantacion.errors[0].extensions.code, 'GRAPHQL_VALIDATION_FAILED');
+    for (const rol of [null, 'EMPLEADO', 'ADMINISTRADOR']) {
+        const denegado = await pedir('mutation { registrarMiCaso(idModelo: 2, placa: "ABC", idRepuesto: 3, tipoAtencion: COTIZACION) }', rol);
+        assert.ok(['FORBIDDEN', 'UNAUTHENTICATED'].includes(denegado.errors[0].extensions.code));
+    }
+    const invalido = await pedir('mutation { registrarMiCaso(idModelo: 2, placa: "   ", idRepuesto: 3, tipoAtencion: COTIZACION) }', 'CLIENTE');
+    assert.equal(invalido.errors[0].extensions.code, 'BAD_USER_INPUT');
+    assert.equal(llamadas.length, 1);
+});
+
+test('el personal responde con su identidad y no altera las especificaciones del caso', async t => {
+    const {pedir, llamadas} = entorno(t);
+    const resultado = await pedir('mutation { atenderCaso(idCaso:7,respuesta:"Disponible",cantidad:2,precio:"12.50") }', 'EMPLEADO');
+    assert.equal(resultado.errors, undefined);
+    assert.equal(llamadas[0].sp, 'dbo.AtenderCaso');
+    assert.equal(llamadas[0].inputs.find(p => p.nombre === 'IdUsuario').valor, 91);
+    assert.equal(llamadas[0].inputs.find(p => p.nombre === 'Precio').valor, '12.50');
+    for (const cambio of ['placa:"OTRA"', 'idModelo:3', 'idAseguradora:5', 'fechaApertura:"2026-01-01T00:00:00Z"']) {
+        const modificacion = await pedir(`mutation { modificarCaso(idCaso:7,datos:{${cambio}}) }`, 'EMPLEADO');
+        assert.equal(modificacion.errors[0].extensions.code, 'BAD_USER_INPUT');
+    }
+    assert.equal((await pedir('mutation { atenderCaso(idCaso:7,respuesta:"x") }', 'CLIENTE')).errors[0].extensions.code, 'FORBIDDEN');
+    assert.equal(llamadas.length, 1);
+});
+
+test('las reglas del flujo comunican conflictos sin exponer detalles internos de SQL', async t => {
+    for (const [numero, esperado] of [[51211, 'ya fue respondida'], [51213, 'compatibilidad'],
+        [51214, 'cotización aprobada'], [51217, 'coincidir'], [51219, 'envío entregado'], [51221, 'despachada']]) {
+        const {pedir} = entorno(t, {errorSQL: {number: numero}});
+        const resultado = await pedir('mutation { modificarCaso(idCaso:7,datos:{estado:EN_PROCESO}) }', 'EMPLEADO');
+        assert.equal(resultado.errors[0].extensions.code, 'CONFLICT');
+        assert.ok(resultado.errors[0].message.includes(esperado));
+        assert.ok(!resultado.errors[0].message.includes('Detalle SQL privado'));
+    }
+});
+
+test('el selector de repuestos solo entrega datos de catálogo a clientes y valida el tipo de atención', async t => {
+    const {pedir, llamadas} = entorno(t);
+    const resultado = await pedir('{ repuestosParaCaso { IdRepuesto Codigo Nombre } }', 'CLIENTE');
+    assert.equal(resultado.errors, undefined);
+    assert.equal(resultado.data.repuestosParaCaso[0].Nombre, 'Farol');
+    assert.equal(llamadas[0].sp, 'dbo.ConsultarRepuestosParaCaso');
+    assert.equal(llamadas[0].rol, 'cliente');
+    const invalida = await pedir('mutation { registrarMiCaso(idModelo:2, placa:"ABC", idRepuesto:3, tipoAtencion:VENTA) }', 'CLIENTE');
+    assert.equal(invalida.errors[0].extensions.code, 'GRAPHQL_VALIDATION_FAILED');
+    assert.equal((await pedir('{ repuestosParaCaso { Costo } }', 'CLIENTE')).errors[0].extensions.code, 'GRAPHQL_VALIDATION_FAILED');
+    assert.equal((await pedir('{ repuestosParaCaso { Nombre } }', null)).errors[0].extensions.code, 'UNAUTHENTICATED');
+    assert.equal(llamadas.length, 1);
+});
+
+test('un cliente edita su caso o dirección sin proporcionar identidad ni datos administrativos', async t => {
+    const {pedir, llamadas} = entorno(t);
+    const caso = 'mutation { modificarMiCaso(idCaso: 7, idModelo: 2, placa: " ABC ", idRepuesto: 3, tipoAtencion: ASESORIA) }';
+    const envio = 'mutation { modificarMiDireccionEnvio(idEnvio: 8, direccion: " Cartago " ) }';
+    for (const query of [caso, envio]) {
+        assert.equal((await pedir(query, 'CLIENTE')).errors, undefined);
+        for (const rol of [null, 'EMPLEADO', 'ADMINISTRADOR']) {
+            assert.ok(['FORBIDDEN', 'UNAUTHENTICATED'].includes((await pedir(query, rol)).errors[0].extensions.code));
+        }
+    }
+    assert.equal(llamadas[0].sp, 'dbo.ModificarMiCaso');
+    assert.deepEqual(Object.fromEntries(llamadas[0].inputs.map(({nombre, valor}) => [nombre, valor])),
+        {IdUsuario: 91, IdCaso: 7, IdModelo: 2, Placa: 'ABC', IdRepuesto: 3, TipoAtencion: 'Asesoria'});
+    assert.equal(llamadas[1].sp, 'dbo.ModificarMiDireccionEnvio');
+    assert.deepEqual(Object.fromEntries(llamadas[1].inputs.map(({nombre, valor}) => [nombre, valor])),
+        {IdUsuario: 91, IdEnvio: 8, Direccion: 'Cartago'});
+});
+
+test('un cliente responde una cotización con su identidad y sin recibir permisos de mantenimiento', async t => {
+    const {pedir, llamadas} = entorno(t);
+    for (const [aprobar, respuesta] of [[true, 'Aprobada'], [false, 'Rechazada']]) {
+        const resultado = await pedir(`mutation { responderMiCotizacion(idCotizacion: 7, aprobar: ${aprobar}) }`, 'CLIENTE');
+        assert.equal(resultado.errors, undefined);
+        assert.equal(resultado.data.responderMiCotizacion, true);
+        const llamada = llamadas.at(-1);
+        assert.equal(llamada.sp, 'dbo.ResponderMiCotizacion');
+        assert.equal(llamada.rol, 'cliente');
+        assert.deepEqual(Object.fromEntries(llamada.inputs.map(({nombre, valor}) => [nombre, valor])),
+            {IdUsuario: 91, IdCotizacion: 7, Respuesta: respuesta});
+    }
+    const antes = llamadas.length;
+    for (const rol of [null, 'EMPLEADO', 'ADMINISTRADOR']) {
+        const resultado = await pedir('mutation { responderMiCotizacion(idCotizacion: 7, aprobar: true) }', rol);
+        assert.ok(['FORBIDDEN', 'UNAUTHENTICATED'].includes(resultado.errors[0].extensions.code));
+    }
+    assert.equal((await pedir('mutation { responderMiCotizacion(idCotizacion: 0, aprobar: true) }', 'CLIENTE')).errors[0].extensions.code, 'BAD_USER_INPUT');
+    assert.equal(llamadas.length, antes);
+});
+
+test('el cliente confirma la recepción con su identidad y no puede indicar fecha ni propietario', async t => {
+    const {pedir, llamadas} = entorno(t);
+    const resultado = await pedir('mutation { confirmarMiRecepcion(idEnvio:7) }', 'CLIENTE');
+    assert.equal(resultado.errors, undefined);
+    assert.equal(resultado.data.confirmarMiRecepcion, true);
+    assert.equal(llamadas[0].rol, 'cliente');
+    assert.equal(llamadas[0].sp, 'dbo.ConfirmarMiRecepcion');
+    assert.deepEqual(Object.fromEntries(llamadas[0].inputs.map(({nombre, valor}) => [nombre, valor])), {IdUsuario:91, IdEnvio:7});
+    assert.equal((await pedir('mutation { confirmarMiRecepcion(idEnvio:7) }', 'EMPLEADO')).errors[0].extensions.code, 'FORBIDDEN');
+    assert.equal((await pedir('mutation { confirmarMiRecepcion(idEnvio:0) }', 'CLIENTE')).errors[0].extensions.code, 'BAD_USER_INPUT');
+    assert.equal((await pedir('mutation { confirmarMiRecepcion(idEnvio:7,idUsuario:1) }', 'CLIENTE')).errors[0].extensions.code, 'GRAPHQL_VALIDATION_FAILED');
+    assert.equal(llamadas.length, 1);
+});
+
+test('una recepción no disponible devuelve un conflicto sin revelar información interna', async t => {
+    const {pedir} = entorno(t, {errorSQL: {number: 51223}});
+    const resultado = await pedir('mutation { confirmarMiRecepcion(idEnvio:7) }', 'CLIENTE');
+    assert.equal(resultado.errors[0].extensions.code, 'CONFLICT');
+    assert.match(resultado.errors[0].message, /no está disponible/);
+});
+
+test('si la fecha de venta es futura, la recepción devuelve una explicación segura', async t => {
+    const {pedir} = entorno(t, {errorSQL: {number: 51224}});
+    const resultado = await pedir('mutation { confirmarMiRecepcion(idEnvio:7) }', 'CLIENTE');
+    assert.equal(resultado.errors[0].extensions.code, 'CONFLICT');
+    assert.equal(resultado.errors[0].extensions.mensajeSeguro, true);
+    assert.match(resultado.errors[0].message, /fecha de la venta/);
+    assert.doesNotMatch(resultado.errors[0].message, /Detalle SQL privado/);
+});
+
+test('la respuesta ajena o repetida conserva los errores de acceso y conflicto sin exponer SQL', async t => {
+    for (const [number, code] of [[51101, 'NOT_FOUND'], [51103, 'CONFLICT']]) {
+        const {pedir} = entorno(t, {errorSQL: {number}});
+        const resultado = await pedir('mutation { responderMiCotizacion(idCotizacion: 7, aprobar: true) }', 'CLIENTE');
+        assert.equal(resultado.errors[0].extensions.code, code);
+        assert.doesNotMatch(resultado.errors[0].message, /SQL privado/);
+    }
 });
 
 test('el acceso genérico no permite consultar ni modificar las tablas del lote B', async t => {

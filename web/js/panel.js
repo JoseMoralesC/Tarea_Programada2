@@ -45,11 +45,66 @@ function mostrarRuta() {
         // Un contenedor nuevo por pantalla evita acumular manejadores de eventos
         const contenedor = document.createElement('div');
         vista.replaceChildren(contenedor);
-        montarMantenimiento(contenedor, tabla, sesion, {abrirDetalle: abrirDetalleCompra});
+        montarMantenimiento(contenedor, tabla, sesion, {abrirDetalle: tabla.clave === 'casos' ? abrirDetalleCaso : abrirDetalleCompra});
     } else {
         document.title = 'Panel del personal';
         pintarInicio();
     }
+}
+
+/** Presenta los datos originales y registra la respuesta del personal. */
+async function abrirDetalleCaso(caso, relaciones, recargar) {
+    const dialogo = document.getElementById('dialogo-detalle');
+    const aseguradora = relaciones.aseguradoras?.get(caso.IdAseguradora)?.Nombre ?? `#${caso.IdAseguradora}`;
+    const modelo = relaciones.modelos?.get(caso.IdModelo);
+    const repuesto = relaciones.repuestos?.get(caso.IdRepuestoSolicitado);
+    const tipo = {COTIZACION: 'Cotización', DISPONIBILIDAD: 'Disponibilidad', ASESORIA: 'Asesoría'}[caso.TipoAtencion] ?? 'Sin especificar';
+    const puedeResponder = !caso.Respuesta && ['ABIERTO', 'EN_PROCESO'].includes(caso.Estado);
+    const cotizacion = caso.TipoAtencion === 'COTIZACION';
+    dialogo.innerHTML = `
+        <div class="dialogo-cabecera"><h3>Atender caso #${caso.IdCaso}</h3>
+            <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button></div>
+        <div class="dialogo-cuerpo">
+            <div data-rol="mensaje"></div>
+            <p><strong>Cliente:</strong> ${escapar(aseguradora)}<br>
+            <strong>Vehículo:</strong> ${escapar(modelo ? `${modelo.Nombre} (${modelo.AnioInicio}–${modelo.AnioFin ?? 'actual'})` : `#${caso.IdModelo}`)} · <strong>Placa:</strong> ${escapar(caso.Placa)}<br>
+            <strong>Tipo de atención:</strong> ${escapar(tipo)}<br>
+            <strong>Repuesto solicitado:</strong> ${escapar(repuesto ? `${repuesto.Codigo} · ${repuesto.Nombre}` : caso.IdRepuestoSolicitado == null ? 'Sin especificar' : `#${caso.IdRepuestoSolicitado}`)}<br>
+            <strong>Solicitud registrada:</strong> ${escapar(caso.Descripcion ?? 'Sin descripción')}<br>
+            <strong>Estado:</strong> ${escapar(caso.Estado.replaceAll('_', ' '))}</p>
+            ${caso.Respuesta ? `<p><strong>Respuesta enviada:</strong> ${escapar(caso.Respuesta)}</p>` : ''}
+            ${puedeResponder ? `<form id="atencion-caso">
+                <div class="campo"><label for="respuesta-caso">Respuesta para el cliente *</label>
+                <textarea id="respuesta-caso" name="respuesta" maxlength="1000" required rows="4"></textarea></div>
+                ${cotizacion ? `<p>Se creará una cotización pendiente para el repuesto solicitado. El cliente podrá aprobarla o rechazarla.</p>
+                    <div class="campo"><label for="cantidad-caso">Cantidad *</label><input id="cantidad-caso" name="cantidad" type="number" min="1" step="1" value="1" required></div>
+                    <div class="campo"><label for="precio-caso">Precio unitario *</label><input id="precio-caso" name="precio" type="number" min="0" max="99999999.99" step="0.01" value="${escapar(repuesto?.PrecioVenta ?? '')}" required></div>` : ''}
+                <button class="boton acento" type="submit">${cotizacion ? 'Enviar respuesta y cotización' : 'Enviar respuesta'}</button>
+            </form>` : (!caso.Respuesta ? '<p>Este caso no está disponible para responder.</p>' : '')}
+        </div><div class="dialogo-pie"><button class="boton secundario" type="button" data-cerrar>Cerrar</button></div>`;
+    dialogo.onclick = evento => { if (evento.target.closest('[data-cerrar]')) dialogo.close(); };
+    dialogo.onclose = null;
+    const formulario = dialogo.querySelector('#atencion-caso');
+    formulario?.addEventListener('submit', async evento => {
+        evento.preventDefault();
+        const boton = formulario.querySelector('[type="submit"]');
+        const respuesta = formulario.elements.respuesta.value.trim();
+        if (!respuesta || !formulario.reportValidity()) return;
+        boton.disabled = true;
+        try {
+            await gql(`mutation Atender($idCaso:Int!, $respuesta:String!, $cantidad:Int, $precio:Dinero) {
+                atenderCaso(idCaso:$idCaso, respuesta:$respuesta, cantidad:$cantidad, precio:$precio)
+            }`, {idCaso: caso.IdCaso, respuesta,
+                cantidad: cotizacion ? Number(formulario.elements.cantidad.value) : null,
+                precio: cotizacion ? formulario.elements.precio.value : null});
+            dialogo.close();
+            await recargar();
+        } catch (error) {
+            avisar(dialogo.querySelector('[data-rol="mensaje"]'), error.message);
+            boton.disabled = false;
+        }
+    });
+    dialogo.showModal();
 }
 
 /** Página principal: indicadores y accesos a cada opción disponible */
