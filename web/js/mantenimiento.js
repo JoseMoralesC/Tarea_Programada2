@@ -35,7 +35,7 @@ function camposEditables(tabla, rol) {
 
 function opcionesRelacion(campo, relaciones, seleccionado) {
     const definicion = RELACIONES[campo.rel];
-    const filas = [...(relaciones[campo.rel]?.values() ?? [])]
+    const filas = [...(relaciones[campo.rel]?.values() ?? [])].filter(fila => !campo.filtroRelacion || campo.filtroRelacion(fila) || fila[definicion.id] === seleccionado)
         .sort((a, b) => definicion.texto(a).localeCompare(definicion.texto(b), 'es'));
     const vacio = `<option value="">${campo.requerido ? '— Seleccione —' : '— Ninguna —'}</option>`;
     let opciones = filas.map(fila => {
@@ -247,6 +247,9 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
         ...(tabla.calculados ?? []).map((calculado, indice) => ({etiqueta: calculado.etiqueta, calculado, clave: `calc${indice}`,
             valor: fila => calculado.valor(fila, estado.relaciones)})),
     ];
+    // Los identificadores consecutivos sitúan primero los registros agregados más recientemente.
+    const columnaInicial = columnas.find(columna => columna.clave === tabla.ids[0]);
+    if (columnaInicial) estado.orden = {columna: columnaInicial, direccion: 'desc'};
     const textoColumna = (columna, fila) => {
         if (columna.texto) return columna.texto(fila);
         const valor = columna.valor(fila);
@@ -302,8 +305,8 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
                 return `<td class="${numerico ? 'num' : ''}">${escapar(textoColumna(columna, fila))}</td>`;
             }).join('')}<td class="acciones">
                 ${tabla.detalle && opciones.abrirDetalle ? `<button class="boton secundario chico" data-detalle="${indice}">Detalle</button>` : ''}
-                ${puedeEscribir ? `<button class="boton secundario chico" data-editar="${indice}">Editar</button>
-                <button class="boton peligro chico" data-borrar="${indice}">Borrar</button>` : ''}
+                ${puedeEscribir && (!tabla.puedeEditar || tabla.puedeEditar(fila, estado.relaciones)) ? `<button class="boton secundario chico" data-editar="${indice}">Editar</button>` : ''}
+                ${puedeEscribir && (!tabla.puedeBorrar || tabla.puedeBorrar(fila, estado.relaciones)) ? `<button class="boton peligro chico" data-borrar="${indice}">Borrar</button>` : ''}
             </td></tr>`;
         }).join('') : `<tr><td class="vacio" colspan="${columnas.length + 1}">${
             estado.filas.length ? 'Ningún registro coincide con los filtros.' : 'No hay registros todavía.'}</td></tr>`;
@@ -354,12 +357,17 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
 
     function abrirFormulario(original = null) {
         const editar = original !== null;
+        const camposFormulario = editables.filter(campo => !editar || !campo.soloAlta);
+        formulario.dataset.accion = editar ? 'editar' : 'agregar';
+        delete formulario.dataset.direccionSugerida;
+        delete formulario.dataset.ventaSeleccionada;
         formulario.innerHTML = `
             <div class="dialogo-cabecera"><h3>${editar ? 'Modificar' : 'Agregar'} ${escapar(tabla.singular)}</h3>
                 <button class="cerrar" type="button" data-accion="cancelar" aria-label="Cerrar">×</button></div>
             <div class="dialogo-cuerpo">
                 <div data-rol="error-formulario"></div>
-                ${editables.map(campo => {
+                ${editar && tabla.clave === 'casos' ? '<p>Los datos proporcionados por el cliente se consultan en Detalle. Aquí solo se modifica el estado.</p>' : ''}
+                ${camposFormulario.map(campo => {
                     const valor = editar ? original[campo.col]
                         : typeof campo.defecto === 'function' ? campo.defecto() : campo.defecto;
                     return controlCampo(campo, valor, estado.relaciones);
@@ -370,19 +378,20 @@ export async function montarMantenimiento(contenedor, tabla, sesion, opciones = 
                 <button class="boton acento" type="submit">${editar ? 'Guardar cambios' : 'Agregar'}</button>
             </div>`;
         tabla.ajustar?.(formulario);
+        tabla.alAbrir?.(formulario, estado.relaciones, editar);
         formulario.onchange = evento => {
             tabla.ajustar?.(formulario);
-            const campo = editables.find(item => item.col === evento.target.name);
-            if (campo?.alElegir) campo.alElegir(estado.relaciones[campo.rel]?.get(Number(evento.target.value)), formulario);
+            const campo = camposFormulario.find(item => item.col === evento.target.name);
+            if (campo?.alElegir) campo.alElegir(estado.relaciones[campo.rel]?.get(Number(evento.target.value)), formulario, estado.relaciones);
         };
         formulario.onsubmit = async evento => {
             evento.preventDefault();
             const errorFormulario = formulario.querySelector('[data-rol="error-formulario"]');
-            const valores = leerFormulario(formulario, editables);
-            const problema = validarValores(valores, editables.map(campo => editar && campo.requeridoSoloAlta
+            const valores = leerFormulario(formulario, camposFormulario);
+            const problema = validarValores(valores, camposFormulario.map(campo => editar && campo.requeridoSoloAlta
                 ? {...campo, requerido: false} : campo)) ?? tabla.validar?.(valores);
             if (problema) return avisar(errorFormulario, problema);
-            const {mutacion, args, tipos} = prepararOperacion(tabla, editar ? 'modificar' : 'agregar', valores, original, editables);
+            const {mutacion, args, tipos} = prepararOperacion(tabla, editar ? 'modificar' : 'agregar', valores, original, camposFormulario);
             if (editar && (tabla.input ? Object.keys(args.datos).length === 0 : Object.keys(args).length === tabla.ids.length)) return avisar(errorFormulario, 'No hay cambios para guardar.', 'info');
             const boton = formulario.querySelector('[type="submit"]');
             boton.disabled = true;
