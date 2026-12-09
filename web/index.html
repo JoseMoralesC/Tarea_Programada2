@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Repuestos automotrices para aseguradoras</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra">
+    <a class="marca" href="index.html"><span class="marca-logo">AP</span><span data-empresa="nombre"></span></a>
+    <nav>
+        <a class="ocultable" href="#servicios">Servicios</a>
+        <a class="ocultable" href="#proceso">Cómo trabajamos</a>
+        <a class="ocultable" href="#catalogo">Catálogo</a>
+        <a class="ocultable" href="#contacto">Contacto</a>
+        <a id="enlace-registro" class="boton fantasma chico oculto" href="registro.html">Crear cuenta</a>
+        <a id="enlace-clave" class="boton fantasma chico oculto" href="cambiar-clave.html">Cambiar clave</a>
+        <a id="enlace-sesion" class="boton acento chico" href="login.html">Iniciar sesión</a>
+    </nav>
+</header>
+
+<section class="portada">
+    <div class="contenido">
+        <div>
+            <h1 data-empresa="lema"></h1>
+            <p>Abastecemos a aseguradoras y talleres con bumpers, faroles, guardabarros y otros
+                componentes para la reparación de vehículos. Cotizamos por caso, compramos
+                a proveedores confiables y despachamos desde nuestras bodegas con seguimiento de cada envío.</p>
+            <div class="acciones">
+                <a class="boton acento" href="login.html">Ingresar al portal</a>
+                <a class="boton fantasma" href="#contacto">Solicitar información</a>
+            </div>
+        </div>
+        <div class="portada-cifras">
+            <div class="cifra"><strong>24 h</strong><span>Respuesta a cotizaciones de casos</span></div>
+            <div class="cifra"><strong>3</strong><span>Bodegas con control de existencias</span></div>
+            <div class="cifra"><strong>100 %</strong><span>Trazabilidad de compras y movimientos</span></div>
+            <div class="cifra"><strong>Portal</strong><span>Historial de casos, cotizaciones y entregas</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="seccion" id="servicios">
+    <h2>Servicios para aseguradoras</h2>
+    <p class="subtitulo">Centralizamos el ciclo completo del repuesto: desde la solicitud del caso hasta la
+        entrega en el taller, con información clara de costos en cada paso.</p>
+    <div class="rejilla">
+        <article class="tarjeta"><h3>Cotización por caso</h3>
+            <p>Registre el vehículo siniestrado y reciba una cotización detallada por repuesto, con precios y disponibilidad.</p></article>
+        <article class="tarjeta"><h3>Despacho y seguimiento</h3>
+            <p>Coordinamos el envío al taller y usted consulta el estado de cada entrega desde el portal.</p></article>
+        <article class="tarjeta"><h3>Inventario en bodegas</h3>
+            <p>Existencias controladas por bodega, con entradas, salidas y traslados registrados.</p></article>
+        <article class="tarjeta"><h3>Historial y reportes</h3>
+            <p>Consulte su historial de compras y cotizaciones para controlar el gasto por caso.</p></article>
+    </div>
+</section>
+
+<section class="fondo-alterno">
+    <div class="seccion pasos" id="proceso">
+        <h2>Cómo trabajamos</h2>
+        <p class="subtitulo">Un proceso simple para que su caso avance sin llamadas ni hojas de cálculo.</p>
+        <div class="rejilla">
+            <article class="tarjeta"><h3>Registre su caso</h3><p>Indique placa, marca y modelo del vehículo.</p></article>
+            <article class="tarjeta"><h3>Reciba la cotización</h3><p>Repuestos compatibles con precio por unidad y total.</p></article>
+            <article class="tarjeta"><h3>Responda la cotización</h3><p>Revise el detalle y apruebe o rechace la propuesta. Nuestro personal gestionará la venta.</p></article>
+            <article class="tarjeta"><h3>Reciba en el taller</h3><p>Despachamos y usted sigue el envío hasta su entrega.</p></article>
+        </div>
+    </div>
+</section>
+
+<section class="seccion" id="catalogo">
+    <h2>Catálogo</h2>
+    <p class="subtitulo">Trabajamos con las principales marcas y categorías de repuestos.</p>
+    <div id="catalogo-dinamico" class="oculto">
+        <h3>Categorías</h3>
+        <div class="etiquetas" id="lista-categorias"></div>
+        <h3 style="margin-top:1.5rem">Marcas y modelos</h3>
+        <div class="etiquetas" id="lista-marcas"></div>
+    </div>
+    <div id="catalogo-estatico" class="etiquetas">
+        <span class="etiqueta">Bumpers</span><span class="etiqueta">Faroles</span>
+        <span class="etiqueta">Guardabarros</span><span class="etiqueta">Espejos</span>
+        <span class="etiqueta">Capós</span><span class="etiqueta">Parrillas</span>
+    </div>
+</section>
+
+<section class="fondo-alterno">
+    <div class="seccion" id="contacto">
+        <h2>Contacto</h2>
+        <p class="subtitulo">¿Su aseguradora quiere trabajar con nosotros? Escríbanos y le habilitamos el acceso al portal.</p>
+        <div class="contacto">
+            <div class="tarjeta"><h3>Teléfono</h3><p data-empresa="telefono"></p></div>
+            <div class="tarjeta"><h3>Correo</h3><p data-empresa="correo"></p></div>
+            <div class="tarjeta"><h3>Dirección</h3><p data-empresa="direccion"></p></div>
+            <div class="tarjeta"><h3>Horario</h3><p data-empresa="horario"></p></div>
+        </div>
+    </div>
+</section>
+
+<footer class="pie">© <span id="anio"></span> <span data-empresa="nombre"></span> · Proyecto TI-156 Bases de datos avanzadas</footer>
+
+<script type="module" src="js/inicio.js"></script>
+</body>
+</html>

@@ -4,17 +4,19 @@ import {validarId, validarTexto, validarCambios, ejecutarSP} from './validacion.
 
 export const typeDefs = `#graphql
     type Aseguradora {
-        IdAseguradora: Int!, IdUsuario: Int!, CedulaJuridica: String!, Nombre: String!, Telefono: String, Correo: String
+        IdAseguradora: Int!, IdUsuario: Int!, CedulaJuridica: String!, Nombre: String!, Telefono: String, Correo: String, DireccionEntrega: String
     }
     input AseguradoraInput {
         idUsuario: Int!, cedulaJuridica: String!, nombre: String!, telefono: String, correo: String
     }
     input AseguradoraCambios { idUsuario: Int, cedulaJuridica: String, nombre: String, telefono: String, correo: String }
+    input MiContactoCambios { nombre: String, telefono: String, correo: String, direccionEntrega: String }
     extend type Query { aseguradoras(idAseguradora: Int): [Aseguradora!]! }
     extend type Mutation {
         agregarAseguradora(datos: AseguradoraInput!): Int!
         modificarAseguradora(idAseguradora: Int!, datos: AseguradoraCambios!): Boolean!
         borrarAseguradora(idAseguradora: Int!): Boolean!
+        modificarMiContacto(datos: MiContactoCambios!): Boolean!
     }
 `;
 
@@ -47,6 +49,21 @@ export const resolvers = {
         },
     },
     Mutation: {
+        modificarMiContacto: async (_, {datos}, contexto) => {
+            const pool = await poolAutorizado(contexto, ['CLIENTE']);
+            validarCambios(datos, ['nombre', 'telefono', 'correo', 'direccionEntrega']);
+            const request = pool.request().input('IdUsuario', sql.Int, contexto.identidad.idUsuario)
+                .input('CambiarTelefono', sql.Bit, datos.telefono !== undefined)
+                .input('CambiarCorreo', sql.Bit, datos.correo !== undefined)
+                .input('CambiarDireccion', sql.Bit, datos.direccionEntrega !== undefined);
+            if (datos.nombre !== undefined) request.input('Nombre', sql.NVarChar(100), validarTexto(datos.nombre, 'nombre', 100).trim());
+            if (datos.telefono !== undefined) request.input('Telefono', sql.VarChar(15), validarTexto(datos.telefono, 'telefono', 15, true));
+            if (datos.correo !== undefined) request.input('Correo', sql.VarChar(100), validarTexto(datos.correo, 'correo', 100, true));
+            if (datos.direccionEntrega !== undefined) request.input('DireccionEntrega', sql.NVarChar(200),
+                validarTexto(datos.direccionEntrega, 'direccionEntrega', 200, true)?.trim() ?? null);
+            await ejecutarSP(request, 'dbo.ModificarContactoPropio');
+            return true;
+        },
         agregarAseguradora: async (_, {datos}, contexto) => {
             const pool = await poolAutorizado(contexto, ['ADMINISTRADOR']);
             const resultado = await ejecutarSP(parametros(pool.request().input('function', sql.Int, 1), datos), 'dbo.MantenimientoAseguradora');

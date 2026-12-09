@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Portal de clientes</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra">
+    <a class="marca" href="index.html"><span class="marca-logo">AP</span><span data-empresa="nombre"></span></a>
+    <nav>
+        <span class="usuario-barra" id="usuario"></span>
+        <button class="boton fantasma chico" id="salir" type="button">Cerrar sesión</button>
+    </nav>
+</header>
+<main class="seccion">
+    <h2>Portal de clientes</h2>
+    <p class="subtitulo">Registre sus casos y consulte sus cotizaciones, ventas y envíos.</p>
+    <nav class="acciones" aria-label="Secciones del portal">
+        <button class="boton secundario" data-vista="perfil">Mis datos</button>
+        <button class="boton secundario" data-vista="casos">Casos</button>
+        <button class="boton secundario" data-vista="cotizaciones">Cotizaciones</button>
+        <button class="boton secundario" data-vista="ventas">Ventas</button>
+        <button class="boton secundario" data-vista="envios">Envíos</button>
+        <a class="boton secundario" href="cambiar-clave.html">Cambiar contraseña</a>
+    </nav>
+    <div id="contenido-cliente" style="margin-top:1.5rem"></div>
+</main>
+<script type="module" src="js/cliente.js"></script>
+</body>
+</html>
