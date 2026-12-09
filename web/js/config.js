@@ -14,6 +14,6 @@ export const CONFIG = Object.freeze({
         horario: 'Lunes a viernes, 8:00 a. m. a 5:00 p. m.',
     },
 
-    // Activar después de instalar 09_registro_y_contacto_cliente.sql en SQL Server.
+  
     REGISTRO_HABILITADO: true,
 });
